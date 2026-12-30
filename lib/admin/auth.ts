@@ -48,8 +48,9 @@ const TOUCH_INTERVAL_SECONDS = 60;
 /** 已知的内置默认口令；登录库里仍是这些口令时自动替换为随机强口令 */
 const LEGACY_PASSWORDS: string[] = [];
 const CRED_FILE = path.join(process.cwd(), "data", "config", "initial-credentials.json");
+const adminUsername = () => (process.env.SUPER_ADMIN_USERNAME || "admin").trim() || "admin";
 const envPasswordFor = (username: string): string => {
-  if (username === "admin") return process.env.SUPER_ADMIN_PASSWORD || "";
+  if (username === adminUsername()) return process.env.SUPER_ADMIN_PASSWORD || "";
   if (username === "engineer") return process.env.ENGINEER_INITIAL_PASSWORD || "";
   if (username === "user") return process.env.USER_INITIAL_PASSWORD || "";
   return "";
@@ -98,23 +99,46 @@ const safeEqual = (a: string, b: string) => {
   return crypto.timingSafeEqual(x, y);
 };
 
+/** 把随机生成的初始口令落盘，仅本地可读（0600）；上线后建议删除该文件 */
+function writeCredsFile(issued: Array<{ username: string; password: string }>): void {
+  if (!issued.length) return;
+  try {
+    fs.mkdirSync(path.dirname(CRED_FILE), { recursive: true });
+    fs.writeFileSync(CRED_FILE, JSON.stringify({ generatedAt: Date.now(), credentials: issued }, null, 2), {
+      encoding: "utf8",
+      mode: 0o600,
+    });
+    console.warn("[auth] 已生成初始口令，凭据见 data/config/initial-credentials.json（上线后请删除）");
+  } catch (e) {
+    console.warn("[auth] 初始口令已生成，但凭据文件写入失败：", (e as Error).message);
+  }
+}
+
 function seedUsers(): { users: UserRecord[] } {
   const now = Date.now();
-  const mk = (username: string, password: string, displayName: string, role: UserRole): UserRecord => ({
-    id: crypto.randomUUID(),
-    username,
-    displayName,
-    role,
-    passwordHash: hashPassword(password),
-    createdAt: now,
-  });
-  return {
+  const issued: Array<{ username: string; password: string }> = [];
+  const mk = (username: string, envPassword: string | undefined, displayName: string, role: UserRole): UserRecord => {
+    const given = (envPassword || "").trim();
+    const password = given || randomPassword();
+    if (!given) issued.push({ username, password });
+    return {
+      id: crypto.randomUUID(),
+      username,
+      displayName,
+      role,
+      passwordHash: hashPassword(password),
+      createdAt: now,
+    };
+  };
+  const data = {
     users: [
-      mk("admin", process.env.SUPER_ADMIN_PASSWORD || randomPassword(), "超级管理员", "super_admin"),
-      mk("engineer", process.env.ENGINEER_INITIAL_PASSWORD || randomPassword(), "工程师", "engineer"),
-      mk("user", process.env.USER_INITIAL_PASSWORD || randomPassword(), "用户", "user"),
+      mk(adminUsername(), process.env.SUPER_ADMIN_PASSWORD, "超级管理员", "super_admin"),
+      mk("engineer", process.env.ENGINEER_INITIAL_PASSWORD, "工程师", "engineer"),
+      mk("user", process.env.USER_INITIAL_PASSWORD, "用户", "user"),
     ],
   };
+  writeCredsFile(issued);
+  return data;
 }
 
 /**
@@ -134,16 +158,7 @@ function migrateDefaultPasswords(data: { users?: UserRecord[] }): void {
   }
   if (!issued.length) return;
   fs.writeFileSync(USERS_PATH, JSON.stringify(data, null, 2), "utf8");
-  try {
-    fs.mkdirSync(path.dirname(CRED_FILE), { recursive: true });
-    fs.writeFileSync(CRED_FILE, JSON.stringify({ generatedAt: Date.now(), credentials: issued }, null, 2), {
-      encoding: "utf8",
-      mode: 0o600,
-    });
-    console.warn("[auth] 检测到内置默认口令，已替换为随机口令；凭据见 data/config/initial-credentials.json（上线后请删除）");
-  } catch (e) {
-    console.warn("[auth] 默认口令已替换，但凭据文件写入失败：", (e as Error).message);
-  }
+  writeCredsFile(issued);
 }
 
 function readUsers(): { users: UserRecord[] } {
@@ -161,6 +176,11 @@ function readUsers(): { users: UserRecord[] } {
   } catch {
     return seedUsers();
   }
+}
+
+/** 幂等播种内置账号：登录页加载时调用，保证「初始凭据」文件在首次登录尝试前就已生成 */
+export function ensureUsersSeeded(): void {
+  if (!fs.existsSync(USERS_PATH)) readUsers();
 }
 
 function saveUsers(data: { users: UserRecord[] }): void {
@@ -251,7 +271,7 @@ export function authenticate(username: string, password: string): PublicUser | n
   if (found && verifyPassword(password, found.passwordHash)) return publicUser(found);
   // 兼容环境变量超管：仅在显式设置了 SUPER_ADMIN_PASSWORD 时才启用兜底，
   // 且不再内置默认口令，避免迁移后被公开口令绕过
-  const envUser = process.env.SUPER_ADMIN_USERNAME || "admin";
+  const envUser = adminUsername();
   const envPass = process.env.SUPER_ADMIN_PASSWORD || "";
   if (envPass && safeEqual(username, envUser) && safeEqual(password, envPass)) {
     return {
@@ -332,7 +352,7 @@ export function readAdminSession(req: NextRequest): SessionUser | null {
   // 账号被删除或角色被调整后，旧 cookie 立即失效，不必等 8 小时到期
   const current = readUsers().users.find((u) => safeEqual(u.username, session.u));
   if (current) return current.role === session.r ? session : null;
-  const envUser = process.env.SUPER_ADMIN_USERNAME || "admin";
+  const envUser = adminUsername();
   return safeEqual(session.u, envUser) && session.r === "super_admin" ? session : null;
 }
 

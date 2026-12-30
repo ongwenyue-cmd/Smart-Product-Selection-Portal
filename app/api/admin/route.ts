@@ -4,6 +4,7 @@ import {
   adminCookieOptions,
   authenticate,
   createSessionToken,
+  ensureUsersSeeded,
   readAdminSession,
   sessionNeedsTouch,
   touchSessionToken,
@@ -18,6 +19,8 @@ export const dynamic = "force-dynamic";
 
 /** 当前登录状态；有活动时顺带续签空闲计时（?probe=1 只查询不续签，供前端判断是否已被踢） */
 export async function GET(req: NextRequest) {
+  // 首次启动：登录页一加载就把内置账号与初始凭据落盘（幂等，已有则只做一次 stat）
+  ensureUsersSeeded();
   const session = readAdminSession(req);
   if (!session) return NextResponse.json({ authenticated: false });
   const res = NextResponse.json({

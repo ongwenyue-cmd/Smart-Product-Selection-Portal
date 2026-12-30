@@ -10,15 +10,31 @@
 
 ## 快速开始
 
+环境要求：Node.js ≥ 18.17（本机以 22.x 实测）；首次启动会从 HuggingFace 镜像下载本地向量模型 `Xenova/bge-small-zh-v1.5`（约 30 MB），需要联网。
+
 ```bash
-npm install
-cp .env.example .env.local   # 按需填写
+git clone https://github.com/ongwenyue-cmd/Smart-Product-Selection-Portal.git
+cd Smart-Product-Selection-Portal
+npm ci                       # 或 npm install
+cp .env.example .env.local   # 填 DEEPSEEK_API_KEY（不填也能启动，只是问答不可用）
 npm run dev                  # http://localhost:3100
 ```
 
-首次启动会在 `data/` 下自动生成账号库、模型配置等运行数据；默认账号为 `admin / engineer / user`（超级管理员 / 工程师 / 普通用户），初始口令取环境变量，未设置时随机生成并写入 `data/config/initial-credentials.json`。
+生产构建：`npm run build && npm start`（端口 3100，`/api/health` 为健康探针）。
 
-生产构建：`npm run build && npm start`（端口 3100）。
+### 首次启动与账号
+
+首次启动会在 `data/` 下自动生成账号库、模型配置与会话密钥，无需手工建表。内置三个账号：
+
+| 账号 | 角色 |
+|---|---|
+| `admin`（可用 `SUPER_ADMIN_USERNAME` 改） | 一级权限：全部功能 |
+| `engineer` | 二级权限：可切模式与模型，不能编辑 |
+| `user` | 三级权限：仅用户模式 |
+
+口令优先取 `.env.local` 里的 `SUPER_ADMIN_PASSWORD` / `ENGINEER_INITIAL_PASSWORD` / `USER_INITIAL_PASSWORD`；**留空则首次启动随机生成，并写入 `data/config/initial-credentials.json`（权限 0600）**，登录前先看这个文件。上线后建议删除该文件，口令在界面「用户管理」里重置。
+
+> 说明：`data/` 已被 `.gitignore` 忽略，不会进仓库；其中 `users.json`、`model.json` 含口令哈希与 API Key，切勿提交或外传。
 
 ## 环境变量
 
@@ -74,4 +90,4 @@ data/                运行期数据（不随仓库提供，启动后自动创�
 
 ## 许可
 
-本仓库未附开源许可证，默认保留所有权利；如需开源请自行添加 `LICENSE`。
+以仓库根目录 `LICENSE`（Apache License 2.0）为准。
