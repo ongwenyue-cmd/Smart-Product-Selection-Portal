@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Placeholder logo.
+  Replace this file (public/logo.svg) with your own logo.
+  Recommended aspect ratio ~7.5:1 (e.g. 1235x164); it is rendered 22px high in the top bar
+  and 32px high on the login screen.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1235 164" width="1235" height="164" role="img" aria-label="Put logo here">
+  <rect x="5" y="5" width="1225" height="154" rx="18" fill="#f1f5f9" stroke="#94a3b8" stroke-width="5" stroke-dasharray="22 14"/>
+  <text x="617" y="86" text-anchor="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="64" font-weight="700" fill="#475569">Put logo here</text>
+  <text x="617" y="132" text-anchor="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="34" fill="#94a3b8">Replace your logo: public/logo.svg</text>
+</svg>
