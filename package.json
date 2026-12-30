@@ -11,12 +11,12 @@
   "dependencies": {
     "@xenova/transformers": "^2.17.2",
     "mammoth": "^1.13.0",
-    "next": "14.2.15",
+    "next": "14.2.35",
     "pdf-parse": "^2.4.5",
     "react": "18.3.1",
     "react-dom": "18.3.1",
     "ws": "^8.23.0",
-    "xlsx": "^0.18.5",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
     "zustand": "4.5.5"
   },
   "devDependencies": {
